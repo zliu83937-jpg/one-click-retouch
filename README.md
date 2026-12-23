@@ -52,3 +52,17 @@ one-click-retouch/
 ## License
 
 [MIT](LICENSE)
+
+## AI精修版（ai.html）· wink高P效果
+
+滤镜版只能调色柔肤；要截图里那种瘦脸大眼、加妆容、头发蓬松的**AI重绘级精修**，打开 `ai.html`：
+
+1. 填接口地址 + API key + 模型名（OpenAI兼容图像编辑接口，如 `gpt-image-1` 的 `/images/edits`，或兼容中转服务）
+2. 选风格：高P精修 / 奶油肌 / 冷白皮 / 氛围感（内置精修提示词，可加补充要求）
+3. 批量放入照片，逐张调用API精修，拖滑杆对比，打包下载
+
+**怎么申请key**：到 OpenAI 平台（platform.openai.com）注册充值后在 API keys 页创建；或用提供 OpenAI 兼容接口的中转服务，按其文档填 Base URL 和模型名。
+
+**成本**：每张图一次调用，按接口商计费，gpt-image-1 约几毛到一两元/张（以官网为准），批量前先试1张。
+
+**隐私**：key 只存你浏览器 localStorage，只发往你填的接口地址；照片会上传到该接口服务商处理。介意隐私请用滤镜版 `index.html`（全本地处理）。

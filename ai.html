@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一键批图 · AI精修版</title>
+<style>
+*{box-sizing:border-box}body{font-family:-apple-system,"PingFang SC",sans-serif;margin:0;background:#fff5f7;color:#222}
+.wrap{max-width:900px;margin:0 auto;padding:16px}h1{font-size:22px}.card{background:#fff;border-radius:14px;padding:14px;margin:12px 0;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+label{font-size:13px;color:#666;display:block;margin:8px 0 4px}input,select{width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;font-size:15px}
+button{background:#ff4d7e;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:15px;cursor:pointer}button:disabled{opacity:.5}
+.ghost{background:#f3f3f3;color:#333}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.drop{border:2px dashed #ffb3c8;border-radius:14px;padding:34px;text-align:center;background:#fff;cursor:pointer}
+.item{background:#fff;border-radius:14px;padding:10px;margin:12px 0}.cmp{position:relative;overflow:hidden;border-radius:10px}
+.cmp img{width:100%;display:block}.cmp .after{position:absolute;inset:0;clip-path:inset(0 0 0 50%)}
+.cmp input[type=range]{position:absolute;inset:auto 0 8px 0;width:100%}
+small{color:#888;line-height:1.6}.err{color:#d00}
+</style></head><body><div class="wrap">
+<h1>✨ 一键批图 · AI精修版</h1>
+<p><small>像 wink 高P精修：AI重绘级瘦脸大眼、妆容、发型蓬松。需自备 API key（OpenAI 兼容图像编辑接口）。key 只存在你浏览器 localStorage，只发往你填的接口地址。每张调用按接口商计费（gpt-image-1 约几毛到一两元/张，以官网为准），批量前先试1张。照片会上传到你填的接口服务商处理，介意隐私请用<a href="index.html">滤镜版</a>（本地处理）。</small></p>
+<div class="card">
+<label>接口地址 Base URL（OpenAI兼容，如 https://api.openai.com/v1 或中转地址）</label>
+<input id="base" placeholder="https://api.openai.com/v1">
+<label>API Key（只存本机浏览器）</label>
+<input id="key" type="password" placeholder="sk-...">
+<label>模型名</label>
+<input id="model" value="gpt-image-1">
+<label>精修风格</label>
+<select id="style">
+<option value="高P精修：瘦脸V脸、大眼卧蚕、精致妆容腮红口红、皮肤透亮白皙、头发蓬松柔顺有光泽、五官立体，保留本人长相特征和原姿势服装背景，真实照片质感">高P精修</option>
+<option value="奶油肌精修：皮肤奶油般细腻透亮、柔和腮红、自然妆容、轻微瘦脸大眼、头发柔顺，保留本人特征和原场景，真实照片质感">奶油肌</option>
+<option value="冷白皮精修：冷白透亮肤色、清冷妆容、瘦脸大眼、发丝顺滑有光泽，保留本人特征和原场景，真实照片质感">冷白皮</option>
+<option value="氛围感精修：暖调氛围光、柔焦发光感、精致妆容、轻微瘦脸大眼、头发蓬松，保留本人特征和原场景，真实照片质感">氛围感</option>
+</select>
+<label>补充要求（可选）</label><input id="extra" placeholder="如：换大波浪发型 / 背景虚化">
+</div>
+<div class="drop" id="drop">📷 点击或拖入照片（可多张批量）<input type="file" id="file" accept="image/*" multiple hidden></div>
+<div class="row" style="margin:12px 0"><button id="run">开始AI精修</button><button class="ghost" id="zip">打包下载全部</button></div>
+<div id="list"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+['base','key','model'].forEach(k=>{$(k).value=localStorage.getItem('retouch_'+k)||$(k).value;$(k).oninput=()=>localStorage.setItem('retouch_'+k,$(k).value)});
+let items=[];
+$('drop').onclick=()=>$('file').click();
+$('file').onchange=e=>add([...e.target.files]);
+$('drop').ondragover=e=>e.preventDefault();
+$('drop').ondrop=e=>{e.preventDefault();add([...e.dataTransfer.files].filter(f=>f.type.startsWith('image/')))};
+function add(files){files.forEach(f=>{const it={file:f,before:URL.createObjectURL(f),after:null};items.push(it);render(it)})}
+function render(it){
+ const d=document.createElement('div');d.className='item';it.el=d;
+ d.innerHTML=`<div class="cmp"><img src="${it.before}"><img class="after" style="display:none"><input type="range" min="0" max="100" value="50"></div><p><small class="st">待精修 · ${it.file.name}</small></p>`;
+ d.querySelector('input').oninput=e=>{const a=d.querySelector('.after');a.style.clipPath=`inset(0 0 0 ${e.target.value}%)`};
+ $('list').appendChild(d);
+}
+async function retouch(it){
+ const st=it.el.querySelector('.st');st.textContent='精修中…（约十几秒到一分钟）';
+ const fd=new FormData();
+ fd.append('image',it.file);fd.append('model',$('model').value.trim());
+ fd.append('prompt',$('style').value+($('extra').value?('；'+$('extra').value):''));
+ const base=$('base').value.trim().replace(/\/$/,'');
+ const r=await fetch(base+'/images/edits',{method:'POST',headers:{Authorization:'Bearer '+$('key').value.trim()},body:fd});
+ if(!r.ok)throw new Error('接口报错 '+r.status+' '+(await r.text()).slice(0,200));
+ const j=await r.json();const d=j.data&&j.data[0];
+ if(d&&d.b64_json)it.after='data:image/png;base64,'+d.b64_json;
+ else if(d&&d.url)it.after=d.url;
+ else throw new Error('接口没返回图片');
+ const a=it.el.querySelector('.after');a.src=it.after;a.style.display='block';
+ st.innerHTML='✅ 精修完成 · 拖滑杆对比 · <a href="'+it.after+'" download="retouch-'+it.file.name.replace(/\.\w+$/,'.png')+'">下载这张</a>';
+}
+$('run').onclick=async()=>{
+ if(!$('base').value.trim()||!$('key').value.trim()){alert('先填接口地址和API key');return}
+ if(!items.length){alert('先放入照片');return}
+ $('run').disabled=true;
+ for(const it of items){try{await retouch(it)}catch(e){it.el.querySelector('.st').innerHTML='<span class="err">失败：'+e.message+'</span>'}}
+ $('run').disabled=false;
+};
+// minimal ZIP (STORE) for downloads
+const CRC=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c}return b=>{let c=0xFFFFFFFF;for(const x of b)c=t[(c^x)&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}})();
+$('zip').onclick=async()=>{
+ const done=items.filter(i=>i.after);if(!done.length){alert('还没有精修好的图');return}
+ const enc=new TextEncoder(),parts=[],central=[];let off=0;
+ for(let i=0;i<done.length;i++){
+  const buf=new Uint8Array(await (await fetch(done[i].after)).arrayBuffer());
+  const name=enc.encode('retouch-'+(i+1)+'.png'),crc=CRC(buf);
+  const h=new DataView(new ArrayBuffer(30));
+  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint32(14,crc,true);
+  h.setUint32(18,buf.length,true);h.setUint32(22,buf.length,true);h.setUint16(26,name.length,true);
+  parts.push(new Uint8Array(h.buffer),name,buf);
+  const c=new DataView(new ArrayBuffer(46));
+  c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);
+  c.setUint32(16,crc,true);c.setUint32(20,buf.length,true);c.setUint32(24,buf.length,true);
+  c.setUint16(28,name.length,true);c.setUint32(42,off,true);
+  central.push(new Uint8Array(c.buffer),name);off+=30+name.length+buf.length;
+ }
+ const csize=central.reduce((s,p)=>s+p.length,0);
+ const end=new DataView(new ArrayBuffer(22));
+ end.setUint32(0,0x06054b50,true);end.setUint16(8,done.length,true);end.setUint16(10,done.length,true);
+ end.setUint32(12,csize,true);end.setUint32(16,off,true);
+ const blob=new Blob([...parts,...central,new Uint8Array(end.buffer)],{type:'application/zip'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ai-retouch.zip';a.click();
+};
+</script></body></html>
